@@ -1,12 +1,12 @@
 /* Athon service worker — offline-first */
-const CACHE = 'athon-v1.10.0';
+const CACHE = 'athon-v1.11.0';
 const CFG = 'athon-cfg';   // preferências que o app manda (ex.: vibração dos avisos); não é apagado nas atualizações // troque a versão a cada atualização publicada
-const ASSETS = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-any.svg', './icons/logo.svg',
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-any.svg', './icons/logo.svg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css', './vendor/nosleep.mp4'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS).then(() => c.add('./config.js').catch(() => {}))));
   // não ativa sozinho: o app mostra o botão "Atualizar" e o usuário decide
 });
 self.addEventListener('activate', e => {

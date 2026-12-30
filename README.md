@@ -13,6 +13,13 @@ vendor/leaflet/         Leaflet 1.9.4 (mapa), local para funcionar offline
 vendor/nosleep.mp4      vídeo mudo de 3 s: mantém a tela acesa em iPhones sem Wake Lock
 ```
 
+## Novidades da 1.11
+
+- **Ligação com o Orbi** (Ajustes → Ligar ao Orbi): cole o endereço e o código que o Orbi copia em Aplicativo → Ligar o Athon.
+  - O Athon entrega um resumo cifrado (treinos, esportes, corridas, maiores cargas, meta e água do dia), que aparece na aba Treino e no calendário do Orbi.
+  - O peso só vai se a pessoa ligar essa opção. GPS, medidas e alimentação não vão.
+  - O Athon não recebe nada do Orbi. O código fica fora do backup.
+
 ## Novidades da 1.8
 
 - **Nutrição (aba Hoje, logo abaixo da Água):** “Organize sua alimentação em torno dos seus treinos”.

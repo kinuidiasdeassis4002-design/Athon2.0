@@ -5,9 +5,9 @@ const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
 let server = ''; try { server = (fs.readFileSync(path.join(root, 'config.js'), 'utf8').match(/ATHON_CONFIG\s*=\s*\{\s*server:\s*'([^']*)'/) || [])[1] || ''; } catch {}
-const connect = ["'self'", 'https://*.workers.dev', 'https://*.vercel.app'];
+const connect = ["'self'", 'https://*.workers.dev', 'https://*.pages.dev', 'https://*.vercel.app'];
 let stats = ''; try { stats = (fs.readFileSync(path.join(root, 'config.js'), 'utf8').match(/stats:\s*'([^']*)'/) || [])[1] || ''; } catch {}
-for (const u of [stats]) { if (!u) continue; try { const o = new URL(u).origin; if (!/\.(workers\.dev|vercel\.app)$/.test(o)) connect.push(o); } catch {} }
+for (const u of [stats]) { if (!u) continue; try { const o = new URL(u).origin; if (!/\.(workers\.dev|pages\.dev|vercel\.app)$/.test(o)) connect.push(o); } catch {} }
 if (server) { try { const o = new URL(server).origin; if (!o.endsWith('.workers.dev')) connect.push(o); } catch {} }
 const csp = [
   "default-src 'self'", `script-src 'self' ${scripts.join(' ')}`, "style-src 'self' 'unsafe-inline'",

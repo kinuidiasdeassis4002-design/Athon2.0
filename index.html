@@ -684,6 +684,7 @@ function save(now) {
   const w = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Não consegui salvar: armazenamento cheio'); } };
   now ? w() : (saveT = setTimeout(w, 150));
   try { queuePushSync(); } catch {}
+  try { orbiFila(); } catch {}
 }
 addEventListener('pagehide', () => save(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
@@ -1493,7 +1494,7 @@ function openTimer() {
 
 /* ============ Ajustes ============ */
 let deferredInstall, eggN = 0, eggT = 0;
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 function openSettings() {
   const st = S.settings;
@@ -1509,6 +1510,7 @@ function openSettings() {
       <label class="f">Preferências</label>
       <div class="card" style="padding:0 16px">
         <div class="list-row"><div class="grow">Nutrição<div class="meta">${S.nutrition.meals.length ? `${S.nutrition.meals.length} refeições no plano` : 'Plano de refeições'}${S.nutrition.enabled ? '' : ' · oculta da aba Hoje'}</div></div><button class="btn sm ghost press" data-open-nutri>Abrir</button></div>
+        <div class="list-row"><div class="grow">${orbiLig() ? 'Orbi' : 'Ligar ao Orbi'}<div class="meta">${esc(orbiTexto())}</div></div><button class="btn sm ghost press" data-open-orbi>${orbiLig() ? 'Abrir' : 'Ligar'}</button></div>
         <div class="list-row"><div class="grow">Notificações<div class="meta">Treino do dia, esportes, sequência, meta, recordes, corrida e resumo</div></div><button class="btn sm ghost press" data-open-notif>Ajustar</button></div>
         <div class="list-row"><div class="grow">Lembrete de água<div class="meta">${S.water.enabled ? `Meta ${fmtL(goalMl())} L · a cada ${S.water.interval} min` : 'Desligado'}</div></div><button class="btn sm ghost press" data-open-water>Ajustar</button></div>
         <div class="list-row"><div class="grow">Vibração<div class="meta">${vibSummary()}</div></div><button class="btn sm ghost press" data-open-vib>Ajustar</button></div>
@@ -1539,6 +1541,7 @@ function openSettings() {
         if (t.closest('[data-profile]')) { closeTopSheet(); setTimeout(openProfile, 340); }
         if (t.closest('[data-profile-new]')) { closeTopSheet(); setTimeout(() => startOnboarding(), 340); }
         if (t.closest('[data-open-nutri]')) { closeTopSheet(); S.nutrition.enabled = true; save(); render(); setTimeout(() => S.nutrition.meals.length ? openNutriPlan() : nutriStart(), 340); }
+        if (t.closest('[data-open-orbi]')) { closeTopSheet(); setTimeout(openOrbi, 340); }
         if (t.closest('[data-open-notif]')) { closeTopSheet(); setTimeout(openNotifCenter, 340); }
         if (t.closest('[data-open-water]')) { closeTopSheet(); setTimeout(openWater, 340); }
         if (t.closest('[data-open-vib]')) { closeTopSheet(); setTimeout(openVibSettings, 340); }
@@ -1564,7 +1567,7 @@ function openSettings() {
           await downloadFile(`athon-backup-${todayStr()}.json`, json, 'application/json');
         }
         if (t.closest('[data-import]')) $('#impFile', el).click();
-        if (t.closest('[data-wipe]')) { if (await ask('Apagar TODOS os treinos, esportes e histórico? Isso não pode ser desfeito.', 'Apagar tudo', true) && await ask('Tem certeza absoluta?', 'Sim, apagar', true)) { S = defaults(); save(true); stopRest(); applyTheme(); updateMini(); closeTopSheet(); render(); toast('Dados apagados'); setTimeout(() => startOnboarding(), 500); } }
+        if (t.closest('[data-wipe]')) { if (await ask('Apagar TODOS os treinos, esportes e histórico? Isso não pode ser desfeito.', 'Apagar tudo', true) && await ask('Tem certeza absoluta?', 'Sim, apagar', true)) { orbiDesligar(); S = defaults(); save(true); stopRest(); applyTheme(); updateMini(); closeTopSheet(); render(); toast('Dados apagados'); setTimeout(() => startOnboarding(), 500); } }
       });
       $('#impFile', el).onchange = async e => {
         const f = e.target.files[0]; if (!f) return;
@@ -4218,6 +4221,7 @@ addEventListener('online', () => { if (!S.account?.id && S.accountLater && accou
 
 /* ---------- apagar os dados deste aparelho ---------- */
 async function wipeDevice() {
+  try { await orbiDesligar(); } catch {}
   try { stopRest(); } catch {}
   try { for (const r of S.runs || []) await RunDB.del?.(r.id); } catch {}
   try { await new Promise(res => { const q = indexedDB.deleteDatabase('athon'); q.onsuccess = q.onerror = q.onblocked = () => res(); }); } catch {}
@@ -4349,6 +4353,7 @@ const DOCS = {
       <li><b>Segurança:</b> aparelhos conectados (data e tipo de navegador), número de senhas erradas seguidas e códigos de e-mail temporários (válidos por 15 minutos, guardados de forma protegida). O endereço de internet (IP) é usado só para limitar tentativas e apagado em até 1 hora.</li>
       <li><b>Avisos com o app fechado</b> (só se você ativar): o endereço de notificação do celular e o título, o texto e o horário dos lembretes dos próximos dias.</li></ul>
     ${STATS_URL ? `<h3>2.1. Estatísticas de uso e erros</h3><p>Para corrigir falhas e saber quais partes do app são usadas, o Athon envia a um painel do responsável: um código aleatório deste celular (sem ligação com seu nome, e-mail ou conta), a versão do app, o sistema, se está instalado, quais partes estão em uso (só sim ou não) e mensagens técnicas de erro. Nunca envia nome, treinos, corridas, localização, água ou refeições. Base legal: legítimo interesse (art. 7º, IX). Você pode desligar a qualquer momento em Ajustes → Privacidade e LGPD.</p>` : ''}
+    ${orbiLig() ? `<h3>2.2. Ligação com o Orbi</h3><p>Você ligou o Athon ao Orbi. ${ORBI_VAI}${orbiLig().peso ? ' O peso vai porque você autorizou.' : ''} O resumo é cifrado neste celular antes de sair e fica no servidor do Orbi (Cloudflare), que não consegue ler o conteúdo. Base legal: consentimento (art. 7º, I e, para o peso, art. 11, I). Para revogar, use Ajustes → Orbi → Desligar: o resumo é apagado de lá.</p>` : ''}
     <h3>3. O que fica só no seu celular</h3>
     <p>Treinos, cargas, séries, esforço, esportes, corridas e percursos de GPS, água, tratamento (Ele/Ela), peso, altura, idade, IMC, alimentação e configurações. Esses dados <b>não são enviados</b> ao servidor. Você pode baixá-los ou apagá-los quando quiser.</p>
     <h3>4. Para que usamos e com qual base legal</h3>
@@ -4441,6 +4446,7 @@ function openPrivacy() {
     body: `<div class="card" style="padding:14px 16px">
         <div style="font-weight:650">Onde estão seus dados</div>
         <div class="meta" style="margin-top:6px"><b style="color:var(--text)">Servidor:</b> ${acc ? 'nome, e-mail, senha protegida, consentimentos e aparelhos conectados' : 'nenhum dado de conta'}${S.push?.on ? '; lembretes dos avisos com o app fechado' : ''}.</div>
+        ${orbiLig() ? `<div class="meta" style="margin-top:4px"><b style="color:var(--text)">Orbi:</b> resumo cifrado dos treinos${orbiLig().peso ? ' e o peso' : ''}, porque você ligou os dois apps.</div>` : ''}
         <div class="meta" style="margin-top:4px"><b style="color:var(--text)">Só neste celular:</b> treinos, corridas, esportes, água${healthOK() ? ', medidas, IMC e alimentação' : ''} e ajustes.</div>
       </div>
       <label class="f">Documentos</label>
@@ -5048,6 +5054,121 @@ addEventListener('unhandledrejection', e => { if (statsErrN >= 5) return; const 
 setTimeout(statsOpen, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) statsOpen(); });
 setInterval(() => { if (!document.hidden) statsSend('beat'); }, 15 * 60000);
+
+/* ============ Ligação com o Orbi (v1.11) ============
+   Entrega ao Orbi um resumo dos treinos, cifrado neste aparelho com o código que liga os aparelhos do Orbi.
+   O Athon só grava o próprio resumo: nunca pede nem recebe o que está no Orbi (agenda, finanças, estudos).
+   Fica fora de S de propósito: assim o código não vai no backup nem no arquivo "Baixar meus dados". */
+const ORBI_KEY = 'athon.orbi', ORBI_LETRAS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const orbiLig = () => { try { const l = JSON.parse(LS.get(ORBI_KEY) || 'null'); return l && l.end && l.codigo && l.id ? l : null; } catch { return null; } };
+const orbiGuarda = l => LS.set(ORBI_KEY, JSON.stringify(l));
+let orbiT, orbiIndo = false;
+function orbiLer(txt) { // aceita o que o Orbi copia: endereço e código juntos, em qualquer ordem
+  const m = /(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/\S*)?|https?:\/\/\S+/i.exec(txt), resto = m ? txt.replace(m[0], ' ') : txt;
+  let end = ''; if (m) { try { const u = new URL(/^https?:/i.test(m[0]) ? m[0] : 'https://' + m[0]); if (u.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) end = u.origin; } catch {} }
+  const c = resto.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  return { end, codigo: c.length === 20 && [...c].every(x => ORBI_LETRAS.includes(x)) ? c : '' };
+}
+const orbiHex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+let orbiCh = null;
+async function orbiChaves(codigo) {
+  if (orbiCh?.codigo === codigo) return orbiCh;
+  const e = new TextEncoder(), base = await crypto.subtle.importKey('raw', e.encode(codigo), 'HKDF', false, ['deriveBits', 'deriveKey']);
+  const de = uso => ({ name: 'HKDF', hash: 'SHA-256', salt: e.encode('orbi-sinc-1'), info: e.encode(uso) });
+  const [cofre, acesso, aes, nomes] = await Promise.all([crypto.subtle.deriveBits(de('cofre'), base, 128), crypto.subtle.deriveBits(de('acesso'), base, 256),
+    crypto.subtle.deriveKey(de('dados'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']), crypto.subtle.deriveKey(de('nomes'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign'])]);
+  return orbiCh = { codigo, cofre: orbiHex(cofre), acesso: orbiHex(acesso), aes, nomes };
+}
+async function orbiCifra(k, reg) {
+  const e = new TextEncoder(), i = orbiHex(await crypto.subtle.sign('HMAC', k.nomes, e.encode(reg.id))).slice(0, 32), iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: e.encode(i) }, k.aes, e.encode(JSON.stringify(reg)))), t = new Uint8Array(12 + c.length); t.set(iv); t.set(c, 12);
+  let s = ''; for (let p = 0; p < t.length; p += 32768) s += String.fromCharCode(...t.subarray(p, p + 32768));
+  return { i, c: btoa(s) };
+}
+// Devolve 'ok', 'codigo' (não existe mais) ou 'rede'
+async function orbiPost(end, k, itens, rapido) {
+  try {
+    const body = JSON.stringify({ cofre: k.cofre, acesso: k.acesso, desde: Number.MAX_SAFE_INTEGER, itens }); // desde no máximo: o servidor não devolve nada do Orbi
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch(end + '/api/sinc/trocar', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, credentials: 'omit', keepalive: !!rapido && body.length < 60000, signal: ctl.signal }); clearTimeout(t);
+    const j = await r.json().catch(() => null);
+    return r.ok && j ? 'ok' : r.status === 404 && j?.erro === 'nao-existe' ? 'codigo' : 'rede';
+  } catch { return 'rede'; }
+}
+function orbiResumo(comPeso) {
+  const de = daysAgo(120), curto = s => String(s || '').slice(0, 80), r1 = n => Math.round(n * 100) / 100;
+  const feitas = l => l.exercises.reduce((a, x) => a + x.sets.filter(s => s.done).length, 0);
+  const ativ = [...S.logs.filter(l => l.date >= de).map(l => ({ d: l.date, k: 'mus', t: curto(l.name), min: Math.max(0, Math.round((l.end - l.start) / 60000)) || 0, s: feitas(l), kg: Math.round(l.volume || 0) })),
+    ...(S.runs || []).filter(r => r.date >= de).map(r => ({ d: r.date, k: 'run', t: 'Corrida', min: Math.round((r.elapsed || 0) / 60), km: r1((r.distance || 0) / 1000) })),
+    ...S.sportLogs.filter(s => s.date >= de).map(s => ({ d: s.date, k: 'esp', t: curto(s.name || 'Esporte') }))];
+  const rec = exerciseStats().filter(x => !x.bw && x.prW > 0).sort((a, b) => b.prW - a.prW).slice(0, 5).map(x => ({ n: curto(x.name), kg: x.prW, d: x.sessions.find(s => s.maxW === x.prW).date }));
+  return { v: 1, app: APP_VERSION, meta: weeklyGoal(), ativ, rec,
+    plano: S.workouts.map(w => ({ n: curto(w.name), dias: [...(w.days || [])], ex: w.exercises.map(e => ({ n: curto(e.name), s: +e.sets || 0, r: String(e.reps ?? '').slice(0, 20), kg: num(e.weight) })) })),
+    esportes: S.sports.map(s => ({ n: curto(s.name), dias: [...(s.days || [])], h: s.times || {} })),
+    ...(S.water?.enabled ? { agua: { d: todayStr(), ml: waterToday(), meta: goalMl() } } : {}),
+    ...(comPeso && healthOK() && S.profile?.weight ? { peso: { kg: num(S.profile.weight), d: todayStr() } } : {}) };
+}
+async function orbiEnviar(forca, rapido) {
+  const l = orbiLig(); if (!l || orbiIndo) return l ? '' : 'sem';
+  if (!navigator.onLine) return 'rede';
+  orbiIndo = true;
+  try {
+    const resumo = orbiResumo(l.peso), marca = JSON.stringify(resumo); if (!forca && marca === l.marca) return 'ok';
+    const k = await orbiChaves(l.codigo), r = await orbiPost(l.end, k, [await orbiCifra(k, { id: l.id, tipo: 'athon', titulo: 'Athon', criadoEm: l.desde, atualizadoEm: Date.now(), resumo })], rapido);
+    const a = orbiLig(); if (a && a.id === l.id) orbiGuarda(r === 'ok' ? { ...a, marca, quando: Date.now(), erro: '' } : { ...a, erro: r });
+    return r;
+  } catch { return 'rede'; } finally { orbiIndo = false; }
+}
+function orbiFila() { if (!orbiLig()) return; clearTimeout(orbiT); orbiT = setTimeout(() => orbiEnviar(), 4000); }
+async function orbiLigar(txt, peso) {
+  const { end, codigo } = orbiLer(txt);
+  if (!codigo) return 'O código do Orbi tem 20 letras e números. Copie de novo no Orbi, em Aplicativo, Ligar o Athon.';
+  if (!end) return 'Falta o endereço do Orbi. Copie de novo no Orbi, em Aplicativo, Ligar o Athon.';
+  if (!navigator.onLine) return 'Sem internet. Conecte-se e tente de novo.';
+  const r = await orbiPost(end, await orbiChaves(codigo), []);
+  if (r === 'codigo') return 'Este código não existe no Orbi. Confira se os aparelhos ainda estão conectados lá.';
+  if (r !== 'ok') return /\.(workers\.dev|pages\.dev|vercel\.app)$/.test(new URL(end).hostname) || /localhost|127\.0/.test(end) ? 'Não consegui falar com o Orbi. Confira o endereço e se ele está na versão 0.6.0 ou mais nova.' : 'O Athon só pode falar com endereços que terminam em workers.dev. Abra o Orbi por esse endereço e copie de novo.';
+  orbiGuarda({ end, codigo, id: 'athon:' + randId(9), desde: Date.now(), peso: !!peso });
+  return (await orbiEnviar(true)) === 'ok' ? '' : 'Ligado, mas o envio falhou. O Athon tenta de novo sozinho.';
+}
+async function orbiDesligar() { // tira o resumo do Orbi e esquece o código
+  const l = orbiLig(); if (!l) return; LS.del(ORBI_KEY); clearTimeout(orbiT);
+  try { const k = await orbiChaves(l.codigo); await orbiPost(l.end, k, [await orbiCifra(k, { id: l.id, tipo: 'athon', titulo: '', criadoEm: l.desde, atualizadoEm: Date.now(), apagado: true })], true); } catch {}
+  orbiCh = null;
+}
+const orbiTexto = () => { const l = orbiLig(); return !l ? 'Mostre seus treinos na aba Treino do Orbi' : l.erro === 'codigo' ? 'O código não vale mais: ligue de novo' : l.erro ? 'Ainda não enviado: o Athon tenta de novo sozinho' : l.quando ? `Ligado · enviado ${ymd(new Date(l.quando)) === todayStr() ? 'às ' + hhmm(l.quando) : 'em ' + new Date(l.quando).toLocaleDateString('pt-BR')}` : 'Ligado'; };
+const ORBI_VAI = 'Vão para o Orbi: treinos e esportes planejados, atividades dos últimos 120 dias (data, duração, séries, carga e distância), maiores cargas, meta semanal e a água de hoje. Percursos de GPS, medidas e alimentação não vão.';
+function openOrbi() {
+  const l = orbiLig(), pode = healthOK() && S.profile?.weight;
+  const linhaPeso = on => pode ? `<div class="card" style="padding:0 16px;margin-top:12px"><div class="list-row"><div class="grow">Enviar também o peso<div class="meta">É dado de saúde: só vai se você ligar aqui</div></div><button class="switch ${on ? 'on' : ''}" data-orbi-peso aria-label="Enviar o peso"></button></div></div>` : '';
+  sheet({
+    title: 'Orbi',
+    body: l ? `<div class="card" style="padding:14px 16px"><div style="font-weight:650">${esc(orbiTexto())}</div><div class="meta" style="margin-top:6px">${esc(new URL(l.end).host)}</div></div>${linhaPeso(l.peso)}
+        <p class="meta" style="margin:12px 2px 0;line-height:1.5">${ORBI_VAI} O resumo sai cifrado deste celular e só os seus aparelhos do Orbi conseguem ler.</p>`
+      : `<p class="meta" style="margin:0 2px 4px;line-height:1.5">No Orbi, abra Aplicativo, toque em <b style="color:var(--text)">Ligar o Athon</b> e em <b style="color:var(--text)">Copiar para o Athon</b>. Depois cole aqui.</p>
+        <label class="f" for="orbiTxt">Endereço e código do Orbi</label><textarea class="input ta" id="orbiTxt" rows="3" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="https://… e o código"></textarea>
+        <div class="meta" id="orbiErr" role="alert" style="color:var(--danger);margin:8px 2px 0"></div>${linhaPeso(false)}
+        <p class="meta" style="margin:12px 2px 0;line-height:1.5">${ORBI_VAI} O resumo sai cifrado deste celular. O Athon não recebe nada do Orbi.</p>`,
+    foot: l ? `<div class="row"><button class="btn ghost press grow" data-orbi-sair>Desligar</button><button class="btn primary press grow" data-orbi-ja>Enviar agora</button></div>` : `<button class="btn primary block press" data-orbi-ok>Ligar ao Orbi</button>`,
+    onMount(el) {
+      let peso = !!l?.peso, indo = false;
+      el.addEventListener('click', async e => {
+        const p = e.target.closest('[data-orbi-peso]');
+        if (p) { peso = !peso; p.classList.toggle('on', peso); haptic(8); const a = orbiLig(); if (a) { orbiGuarda({ ...a, peso }); orbiEnviar(true); } return; }
+        const ok = e.target.closest('[data-orbi-ok]'), ja = e.target.closest('[data-orbi-ja]'); if (indo) return;
+        if (ok) {
+          indo = true; ok.textContent = 'Ligando…'; const erro = await orbiLigar($('#orbiTxt', el).value, peso); indo = false;
+          if (orbiLig()) { closeTopSheet(); toast(erro || 'Athon ligado ao Orbi'); haptic([10, 40, 10]); } else { ok.textContent = 'Ligar ao Orbi'; $('#orbiErr', el).textContent = erro; }
+        }
+        if (ja) { indo = true; const r = await orbiEnviar(true); indo = false; closeTopSheet(); toast(r === 'ok' ? 'Enviado ao Orbi' : r === 'codigo' ? 'O código não vale mais. Ligue de novo.' : 'Sem conexão com o Orbi agora'); }
+        if (e.target.closest('[data-orbi-sair]') && await ask('Desligar do Orbi? O resumo dos treinos sai de lá. Seus treinos continuam no Athon.', 'Desligar')) { await orbiDesligar(); closeTopSheet(); toast('Athon desligado do Orbi'); }
+      });
+    },
+  });
+}
+setTimeout(() => orbiEnviar(), 3000);
+addEventListener('online', () => orbiFila());
+document.addEventListener('visibilitychange', () => { if (document.hidden) orbiEnviar(false, true); else orbiFila(); });
 
 /* ============ Início ============ */
 const h0 = location.hash.slice(1); if (TABS.includes(h0)) tab = h0;
